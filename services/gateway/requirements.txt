@@ -1,0 +1,32 @@
+# Flask - Web framework
+flask==3.0.0
+werkzeug==3.0.1
+flask-cors==4.0.0
+
+# Sentry SDK with OpenTelemetry support
+# This is the KEY package - includes both Sentry SDK and OTel integration
+sentry-sdk[opentelemetry]==2.17.0
+
+# OpenTelemetry Core Packages
+# These provide the OTel API and SDK
+opentelemetry-api==1.27.0
+opentelemetry-sdk==1.27.0
+
+# OpenTelemetry Instrumentation for Flask
+# Automatically captures HTTP requests/responses
+opentelemetry-instrumentation-flask==0.48b0
+
+# OpenTelemetry Instrumentation for Requests library
+# Automatically captures outgoing HTTP calls to other services
+opentelemetry-instrumentation-requests==0.48b0
+
+# HTTP client for calling other services
+requests==2.32.3
+
+# Environment variable management
+python-dotenv==1.0.0
+
+# WSGI server for production-like serving
+gunicorn==21.2.0
+
+

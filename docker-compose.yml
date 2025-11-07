@@ -1,0 +1,122 @@
+version: '3.8'
+
+services:
+  # ============================================================================
+  # Gateway Service - Sentry SDK + OpenTelemetry (Hybrid Approach)
+  # ============================================================================
+  gateway:
+    build:
+      context: ./services/gateway
+      dockerfile: Dockerfile
+    container_name: otlp-demo-gateway
+    ports:
+      - "5001:5001"
+    environment:
+      # Sentry Configuration
+      - GATEWAY_DSN=${GATEWAY_DSN}
+      - SENTRY_ENVIRONMENT=${SENTRY_ENVIRONMENT:-development}
+      - SENTRY_RELEASE=${SENTRY_RELEASE:-otlp-demo@1.0.0}
+      - TRACES_SAMPLE_RATE=${TRACES_SAMPLE_RATE:-1.0}
+      
+      # Service URLs (use container names for inter-service communication)
+      - PRODUCTS_URL=http://products:5002
+      - PAYMENTS_URL=http://payments:5003
+      
+      # Debug
+      - DEBUG=${DEBUG:-true}
+      - PORT=5001
+    networks:
+      - otlp-demo-network
+    depends_on:
+      - products
+      - payments
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:5001/health')"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================================
+  # Products Service - Pure OpenTelemetry with OTLP Export
+  # ============================================================================
+  products:
+    build:
+      context: ./services/products
+      dockerfile: Dockerfile
+    container_name: otlp-demo-products
+    ports:
+      - "5002:5002"
+    environment:
+      # OTLP Configuration (NO SENTRY_DSN!)
+      - SENTRY_OTLP_ENDPOINT=${SENTRY_OTLP_ENDPOINT}
+      - SENTRY_PUBLIC_KEY=${SENTRY_PUBLIC_KEY}
+      - SENTRY_AUTH_TOKEN=${SENTRY_AUTH_TOKEN:-}
+      - SENTRY_ENVIRONMENT=${SENTRY_ENVIRONMENT:-development}
+      - SENTRY_RELEASE=${SENTRY_RELEASE:-otlp-demo@1.0.0}
+      
+      # Debug
+      - DEBUG=${DEBUG:-true}
+      - PORT=5002
+      
+      # Database
+      - DB_PATH=/app/data/products.db
+    volumes:
+      # Persist database across container restarts
+      - products-data:/app/data
+    networks:
+      - otlp-demo-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:5002/health')"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================================
+  # Payments Service - Native Sentry SDK
+  # ============================================================================
+  payments:
+    build:
+      context: ./services/payments
+      dockerfile: Dockerfile
+    container_name: otlp-demo-payments
+    ports:
+      - "5003:5003"
+    environment:
+      # Sentry Configuration
+      - PAYMENTS_DSN=${PAYMENTS_DSN}
+      - SENTRY_ENVIRONMENT=${SENTRY_ENVIRONMENT:-development}
+      - SENTRY_RELEASE=${SENTRY_RELEASE:-otlp-demo@1.0.0}
+      - TRACES_SAMPLE_RATE=${TRACES_SAMPLE_RATE:-1.0}
+      
+      # Debug
+      - DEBUG=${DEBUG:-true}
+      - PORT=5003
+    networks:
+      - otlp-demo-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:5003/health')"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+# ============================================================================
+# Networks
+# ============================================================================
+networks:
+  otlp-demo-network:
+    driver: bridge
+    name: otlp-demo-network
+
+# ============================================================================
+# Volumes
+# ============================================================================
+volumes:
+  products-data:
+    name: otlp-demo-products-data
+

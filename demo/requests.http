@@ -1,0 +1,279 @@
+###
+# Sentry OTLP Demo - HTTP Requests
+# ================================
+# 
+# Use these requests to test the demo application.
+# Compatible with VS Code REST Client extension or tools like HTTPie, curl, Postman.
+#
+# Make sure all services are running first:
+#   docker-compose up -d
+#
+###
+
+@gateway = http://localhost:5001
+@products = http://localhost:5002
+@payments = http://localhost:5003
+
+###
+# =============================================================================
+# HEALTH CHECKS
+# =============================================================================
+###
+
+### Gateway Health
+GET {{gateway}}/health
+
+### Products Health
+GET {{products}}/health
+
+### Payments Health
+GET {{payments}}/health
+
+###
+# =============================================================================
+# PRODUCTS SERVICE (Pure OpenTelemetry → OTLP)
+# =============================================================================
+###
+
+### List all products (direct to Products service)
+GET {{products}}/api/products
+
+### Get specific product
+GET {{products}}/api/products/prod_1
+
+### Search products
+GET {{products}}/api/products/search?q=laptop
+
+### Get products by category
+GET {{products}}/api/products/category/electronics
+
+### Slow query (performance monitoring demo)
+GET {{products}}/api/slow?delay=2.0
+
+### Trigger database error (error tracking demo)
+GET {{products}}/api/error/database
+
+###
+# =============================================================================
+# PRODUCTS VIA GATEWAY (Distributed Tracing)
+# =============================================================================
+###
+
+### List all products via Gateway
+# Creates distributed trace: Gateway → Products
+GET {{gateway}}/api/products
+
+### Get specific product via Gateway
+GET {{gateway}}/api/products/prod_1
+
+### Search products via Gateway
+GET {{gateway}}/api/products/search?q=keyboard
+
+### Invalid product (404 error)
+GET {{gateway}}/api/products/invalid_id
+
+###
+# =============================================================================
+# PAYMENTS SERVICE (Native Sentry SDK)
+# =============================================================================
+###
+
+### Process payment (direct to Payments service)
+POST {{payments}}/api/payments/process
+Content-Type: application/json
+
+{
+  "amount": 99.99,
+  "method": "credit_card",
+  "user_id": "user123"
+}
+
+### Process refund
+POST {{payments}}/api/payments/refund
+Content-Type: application/json
+
+{
+  "transaction_id": "txn_12345",
+  "amount": 49.99
+}
+
+### Get payment status
+GET {{payments}}/api/payments/status/txn_12345
+
+### Slow payment operation
+GET {{payments}}/api/slow?delay=2.0
+
+### Trigger payment error
+GET {{payments}}/api/error
+
+###
+# =============================================================================
+# COMPLETE CHECKOUT FLOW (Full Distributed Trace)
+# =============================================================================
+# This is the STAR of the demo! Creates a trace across all 3 services:
+#   Gateway → Products (validation) → Payments (processing)
+###
+
+### Successful checkout
+# Creates full distributed trace across all 3 services
+POST {{gateway}}/api/checkout
+Content-Type: application/json
+
+{
+  "user_id": "user123",
+  "items": [
+    {
+      "product_id": "prod_1",
+      "quantity": 2
+    },
+    {
+      "product_id": "prod_2",
+      "quantity": 1
+    }
+  ],
+  "payment_method": "credit_card"
+}
+
+### Checkout with invalid product (error scenario)
+POST {{gateway}}/api/checkout
+Content-Type: application/json
+
+{
+  "user_id": "user456",
+  "items": [
+    {
+      "product_id": "invalid_product",
+      "quantity": 1
+    }
+  ],
+  "payment_method": "paypal"
+}
+
+### Checkout with multiple items
+POST {{gateway}}/api/checkout
+Content-Type: application/json
+
+{
+  "user_id": "user789",
+  "items": [
+    {
+      "product_id": "prod_1",
+      "quantity": 1
+    },
+    {
+      "product_id": "prod_3",
+      "quantity": 2
+    },
+    {
+      "product_id": "prod_5",
+      "quantity": 1
+    }
+  ],
+  "payment_method": "debit_card"
+}
+
+###
+# =============================================================================
+# ERROR SCENARIOS (Demonstrate Error Tracking)
+# =============================================================================
+###
+
+### Trigger error in Gateway
+GET {{gateway}}/api/error
+
+### Trigger error in Products
+GET {{products}}/api/error/database
+
+### Trigger error in Payments
+GET {{payments}}/api/error
+
+###
+# =============================================================================
+# PERFORMANCE MONITORING
+# =============================================================================
+###
+
+### Slow operation in Gateway
+GET {{gateway}}/api/slow?delay=2.0
+
+### Slow query in Products
+GET {{products}}/api/slow?delay=3.0
+
+### Slow payment in Payments
+GET {{payments}}/api/slow?delay=2.5
+
+###
+# =============================================================================
+# ADVANCED SCENARIOS
+# =============================================================================
+###
+
+### Search with complex query (slow search demo)
+GET {{products}}/api/products/search?q=ergonomic+mechanical
+
+### Reserve product inventory
+POST {{products}}/api/products/prod_1/reserve
+Content-Type: application/json
+
+{
+  "quantity": 5
+}
+
+### High-value payment (triggers fraud detection warning)
+POST {{payments}}/api/payments/process
+Content-Type: application/json
+
+{
+  "amount": 5000.00,
+  "method": "credit_card",
+  "user_id": "user_vip"
+}
+
+###
+# =============================================================================
+# BATCH REQUESTS FOR LOAD TESTING
+# =============================================================================
+# Run these multiple times to generate traffic and see traces in Sentry
+###
+
+### Batch: Multiple product lookups
+GET {{gateway}}/api/products/prod_1
+###
+GET {{gateway}}/api/products/prod_2
+###
+GET {{gateway}}/api/products/prod_3
+###
+GET {{gateway}}/api/products/prod_4
+###
+GET {{gateway}}/api/products/prod_5
+
+###
+# =============================================================================
+# CURL EXAMPLES (for command line)
+# =============================================================================
+###
+
+# Health checks
+# curl http://localhost:5001/health
+# curl http://localhost:5002/health
+# curl http://localhost:5003/health
+
+# Complete checkout
+# curl -X POST http://localhost:5001/api/checkout \
+#   -H "Content-Type: application/json" \
+#   -d '{"user_id":"user123","items":[{"product_id":"prod_1","quantity":2}],"payment_method":"credit_card"}'
+
+# List products
+# curl http://localhost:5001/api/products
+
+# Search products
+# curl "http://localhost:5001/api/products/search?q=laptop"
+
+# Trigger error
+# curl http://localhost:5001/api/error
+
+###
+
+
+
+
